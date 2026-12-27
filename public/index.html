@@ -1,0 +1,87 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Genie at Twiggy</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--wall:#f7b21c;--ink:#2a1210;--chilli:#c92f1b;--leaf:#17694a;--paper:#fff8e6}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 340px;align-content:start;gap:24px;padding:64px 28px 28px;background:var(--wall) radial-gradient(#e59f0c 2px,transparent 2px) 0 0/22px 22px;color:var(--ink);font:16px/1.5 'Bricolage Grotesque',sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:44px;z-index:2;background:repeating-linear-gradient(90deg,var(--chilli) 0 44px,var(--paper) 44px 88px);-webkit-mask:linear-gradient(#000 0 0) top/100% 22px no-repeat,radial-gradient(circle at 22px 0,#000 21px,#0000 22px) 0 22px/44px 22px repeat-x}
+main{display:flex;flex-direction:column;min-width:0}small{font-weight:800}h1{font-size:clamp(2.6rem,6vw,5rem);line-height:.95;letter-spacing:-.03em;margin:8px 0 12px;font-weight:800;max-width:12ch}
+#shelf{display:flex;gap:20px;overflow-x:auto;padding:8px 8px 18px}#shelf>svg{width:150px;height:150px;flex:none;filter:drop-shadow(0 10px 0 #2a121033)}
+.card{flex:0 0 200px;background:var(--paper);border:3px solid var(--ink);border-radius:100px 100px 10px 10px;box-shadow:6px 6px 0 var(--ink);padding:12px;text-align:center;font-size:14px;line-height:1.35}
+.card svg{width:160px;height:160px;transition:rotate .4s}.card:hover svg{rotate:25deg}.card button{width:100%;margin-top:10px;padding:8px}
+#log{display:flex;flex-direction:column;gap:12px;max-height:45dvh;overflow:auto;padding:8px 0}
+.me,.genie{max-width:60ch;padding:12px 16px;border:3px solid var(--ink);border-radius:18px;white-space:pre-wrap}.me{align-self:flex-end;background:var(--chilli);color:#fff}.genie{align-self:flex-start;background:var(--paper)}
+.slip{align-self:flex-start;background:var(--leaf);color:#fff;font:13px 'Courier Prime',monospace;padding:4px 10px;rotate:-1deg}.slip.bad{background:var(--chilli)}
+form{display:flex;gap:10px;flex-wrap:wrap}input,select,button{font:inherit;padding:14px;border:3px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink)}#msg{flex:1}
+button{background:var(--leaf);color:#fff;font-weight:800;box-shadow:4px 4px 0 var(--ink);cursor:pointer}button:active{translate:4px 4px;box-shadow:none}button:disabled{opacity:.5}:focus-visible{outline:4px solid var(--chilli)}
+aside{align-self:start;position:sticky;top:60px;max-height:80dvh;overflow:auto;background:var(--paper);font-family:'Courier Prime',monospace;font-size:15px;padding:22px 18px 36px;rotate:1deg;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/18px 100%}
+.row{display:flex;justify-content:space-between;gap:8px;border-bottom:2px dashed #2a121066;padding:8px 0}
+.stamp{display:inline-block;border:4px double var(--leaf);color:var(--leaf);font-weight:700;padding:2px 8px;rotate:-7deg;margin-top:14px}.stamp.no{border-color:var(--chilli);color:var(--chilli)}
+[hidden]{display:none!important}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);padding:56px 14px 14px}aside{position:static}}
+</style>
+<main><h1>Tell Genie what you're craving</h1>
+<div id="shelf" aria-label="Picks for you"></div><div id="log" aria-live="polite"></div>
+<form id="setup"><input name="email" type="email" placeholder="Email" aria-label="Email" required><input name="password" type="password" placeholder="Password, 8+ characters" aria-label="Password" minlength="8" required><input name="address" placeholder="Delivery address" aria-label="Delivery address"><select name="diet" aria-label="Diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option></select>
+<select name="city" aria-label="City"><option>Bengaluru</option><option>Mumbai</option><option>Delhi</option><option>Hyderabad</option><option>Chennai</option><option>Pune</option></select>
+<select name="taste" aria-label="Taste"><option value="">Any spice</option><option value="spicy">Spicy</option><option value="mild">Mild</option></select><input name="allergens" placeholder="Allergies, e.g. peanut, dairy" aria-label="Allergies"><input name="budget" type="number" value="500" min="1" aria-label="Budget in rupees"><button>Create account</button><button type="button" id="login">Log in</button></form>
+<form id="ask" hidden><input id="msg" placeholder="Something spicy under ₹300" aria-label="Message" autocomplete="off" required><button>Send</button><button type="button" id="mic">Speak</button><button type="button" id="share">Invite friends</button></form></main>
+<aside><b>Your order ticket</b><div id="ticket">Nothing on it yet.</div></aside>
+<script>
+const $=id=>document.getElementById(id);let token;
+const add=(cls,text,box=$('log'))=>{const d=document.createElement('div');d.className=cls;d.textContent=text;box.append(d);d.scrollIntoView({block:'end'});return d};
+$('setup').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+ f.budget=+f.budget;f.allergens=f.allergens.split(',').map(s=>s.trim()).filter(Boolean);
+ const r=await fetch('/api/signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(f)});const j=await r.json();
+ if(!r.ok)return add('slip bad',j.error);
+ token=j.token;e.target.hidden=true;$('ask').hidden=false;add('genie','Here are some picks for you. Add one, or tell me what you want.');picks(f.taste)};
+// Original top-down plate drawings, one style per kind of dish.
+function art(name){const n=name.toLowerCase(),C=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+ const dots=(k,r,f,R=30)=>Array.from({length:k},(_,i)=>C(60+Math.cos(i*2.4)*R*Math.sqrt(i/k),60+Math.sin(i*2.4)*R*Math.sqrt(i/k),r,f)).join('');
+ let food;
+ if(/biryani|rice|khichdi|upma/.test(n))food=C(60,60,36,'#e8a93a')+dots(60,2.5,'#fff1c4')+dots(9,4,'#8a4b23')+dots(5,3,'#2f7d3a',24);
+ else if(/dosa|paratha|roll|pav|dabeli|bhature/.test(n))food='<path d="M22 74Q45 18 100 42Q82 90 22 74Z" fill="#d89232"/><path d="M34 68Q56 36 88 45" stroke="#8a4b23" stroke-width="4" fill="none"/>'+C(84,82,13,'#2f7d3a')+C(36,36,12,'#c4432b');
+ else if(/idli|vada|jamun|rasmalai/.test(n)){const f=/jamun/.test(n)?'#6b2a14':/vada/.test(n)?'#b8742a':'#f3ead2';food=C(60,60,36,'#d9a441')+C(46,50,15,f)+C(75,53,15,f)+C(58,76,15,f)}
+ else if(/noodles/.test(n))food=C(60,60,36,'#c9822f')+[18,24,30].map(r=>`<circle cx="60" cy="60" r="${r}" fill="none" stroke="#f6d98b" stroke-width="3" stroke-dasharray="34 9"/>`).join('')+dots(8,4,'#2f7d3a');
+ else if(/brownie|cake|chikki/.test(n))food='<rect x="35" y="37" width="50" height="46" rx="5" fill="#5a2d17" transform="rotate(-10 60 60)"/>'+dots(10,2.5,'#e8c07a',20);
+ else if(/salad|bowl|chaat|bhel|puri|custard/.test(n))food=C(60,60,36,'#e9c86b')+dots(16,8,'#4f9a45')+dots(9,5,'#c4312b')+dots(7,4,'#fff1c4',22);
+ else food=C(60,60,36,/dal|chole|sambar/.test(n)?'#c98a1e':'#c2491f')+dots(8,7,/paneer/.test(n)?'#f7e7bd':'#8a3a1c',24)+dots(9,2,'#2f7d3a');
+ return `<svg viewBox="0 0 120 120" aria-hidden="true">${C(60,60,56,'#c9cfcc')}${C(60,60,49,'#eef0ec')}${food}</svg>`}
+async function picks(taste){const r=await fetch('/api/picks?taste='+taste,{headers:{authorization:'Bearer '+token}});const list=await r.json(),s=$('shelf');s.textContent='';
+ if(!list.length)return add('genie','Nothing open matches all your rules right now.');
+ for(const d of list){const card=add('card','',s);card.innerHTML=art(d.name);add('',d.name,card).style.fontWeight=800;add('',d.restaurant,card);add('',`₹${d.price}, ${d.eta_minutes} min, ★${d.rating}`,card);add('',d.why,card);
+  const b=document.createElement('button');b.textContent='Add to order';card.append(b);
+  b.onclick=()=>{$('msg').value=`Add 1 ${d.name} (dish ${d.dish_id}) and show the preview`;$('ask').requestSubmit()}}
+ s.scrollLeft=0;window.scrollTo(0,0)}
+$('login').onclick=async()=>{const f=Object.fromEntries(new FormData($('setup')));
+ const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(f)}),j=await r.json();
+ if(!r.ok)return add('slip bad',j.error);
+ token=j.token;$('setup').hidden=true;$('ask').hidden=false;add('genie','Welcome back.');picks(f.taste)};
+async function live(id){const line=add('slip','Order placed');
+ const r=await fetch('/api/orders/'+id+'/stream',{headers:{authorization:'Bearer '+token}});const rd=r.body.getReader(),dec=new TextDecoder();
+ for(;;){const{value,done}=await rd.read();if(done)break;for(const m of dec.decode(value).matchAll(/"status":"(\w+)"/g))line.textContent='Your order: '+m[1].replaceAll('_',' ').toLowerCase()}}
+let spoke=false;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;$('mic').hidden=!SR;
+$('mic').onclick=()=>{const rec=new SR();rec.lang='en-IN';rec.onresult=e=>{spoke=true;$('msg').value=e.results[0][0].transcript;$('ask').requestSubmit()};rec.onerror=()=>add('slip bad','Could not hear you. Allow the microphone or type instead.');rec.start()};
+$('msg').oninput=()=>spoke=false;
+$('share').onclick=async()=>{const r=await fetch('/api/group',{method:'POST',headers:{authorization:'Bearer '+token}}),j=await r.json();
+ add('genie',r.ok?'Send this link to friends: '+location.origin+'/join.html#'+j.code+'\nThen ask me to show the cart before you order.':j.error)};
+function ticket(c){const t=$('ticket');t.textContent=c.items.length?'':'Nothing on it yet.';if(!c.items.length)return;
+ for(const i of c.items){const r=add('row','',t);add('',i.qty+' × '+i.name,r);add('','₹'+i.line_total,r)}
+ const r=add('row','',t);add('','Total',r);add('','₹'+c.total,r);
+ add('stamp','Checked against your diet',t);if(c.over_budget)add('stamp no','Over ₹'+c.budget+' budget',t)}
+$('ask').onsubmit=async e=>{e.preventDefault();const message=$('msg').value;$('msg').value='';add('me',message);
+ const btn=e.target.querySelector('button');btn.disabled=true;
+ try{const r=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({message})});
+ if(!r.ok)throw Error('Session ended. Reload the page.');
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+ for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const parts=buf.split('\n\n');buf=parts.pop();
+  for(const p of parts){const ev=JSON.parse(p.slice(6));
+   if(ev.type==='tool')add('slip',ev.name+' '+JSON.stringify(ev.args));
+   if(ev.type==='result'&&ev.error)add('slip bad',ev.error);
+   if(ev.type==='order')live(ev.id);
+   if(ev.type==='delta'){live.box??=add('genie','');live.box.textContent+=ev.text}
+   if(ev.type==='text'){(live.box??add('genie','')).textContent=ev.text;live.box=null;if(spoke)speechSynthesis.speak(new SpeechSynthesisUtterance(ev.text))}
+   if(ev.type==='tool')live.box=null;
+   if(ev.type==='cart')ticket(ev.cart)}}}
+ catch(err){add('slip bad',err.message)}btn.disabled=false};
+$('shelf').innerHTML=['Masala Dosa','Veg Biryani','Paneer Tikka','Gulab Jamun','Hakka Noodles'].map(art).join('');
+</script>

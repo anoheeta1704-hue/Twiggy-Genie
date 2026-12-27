@@ -1,0 +1,10 @@
+services:
+  - type: web
+    runtime: node
+    name: twiggy-genie
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - { key: DATABASE_URL, sync: false }
+      - { key: LLM_API_KEY, sync: false }

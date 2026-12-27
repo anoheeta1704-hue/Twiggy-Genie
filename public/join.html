@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join the order</title>
+<style>body{font:16px/1.5 system-ui;max-width:520px;margin:auto;padding:20px;background:#f7b21c;color:#2a1210}input,button{font:inherit;padding:10px;border:3px solid #2a1210;border-radius:10px;background:#fff8e6}div{display:flex;justify-content:space-between;gap:10px;margin:10px 0}</style>
+<h1 id="name">Join the order</h1><input id="al" placeholder="Your allergies, e.g. peanut, dairy" aria-label="Your allergies"><p id="msg" role="status"></p><section id="list"></section>
+<script>
+const url='/api/group/'+location.hash.slice(1),$=id=>document.getElementById(id);
+fetch(url).then(r=>r.json()).then(j=>{if(j.error)return $('msg').textContent=j.error;$('name').textContent='Order from '+j.restaurant;
+ for(const d of j.dishes){const row=document.createElement('div'),t=document.createElement('span'),b=document.createElement('button');t.textContent=d.name+' ₹'+d.price;b.textContent='Add';
+  b.onclick=async()=>{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dish_id:d.dish_id,allergies:$('al').value})}),x=await r.json();$('msg').textContent=x.error||'Added '+x.added;window.scrollTo(0,0)};
+  row.append(t,b);$('list').append(row)}});
+</script>
