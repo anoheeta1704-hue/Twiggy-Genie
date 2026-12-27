@@ -102,7 +102,7 @@ chat.post("/chat", async (req, res) => {
       for (let step = 0; step < 8; step++) {
         const ask = () => fetch(URL_, { method: "POST",
           headers: { authorization: `Bearer ${process.env.LLM_API_KEY}`, "content-type": "application/json" },
-          body: JSON.stringify({ model: MODEL, tools, stream: true, stream_options: { include_usage: true }, temperature: 0.2, messages: [{ role: "system", content: `${SYSTEM}\nPast favourites (offer when asked for "the usual"): ${JSON.stringify(c.usual(u))}` }, ...s.history] }) });
+          body: JSON.stringify({ model: MODEL, tools, stream: true, stream_options: { include_usage: true }, temperature: 0.2, messages: [{ role: "system", content: `${SYSTEM}\nThe user is in ${u.profile.city}, diet ${u.profile.diet}, allergies: ${u.profile.allergens.join(", ") || "none"}, budget ₹${u.profile.budget}. Never ask for these. Reply in English unless the user writes Hindi or Hinglish.\nPast favourites (offer when asked for "the usual"): ${JSON.stringify(c.usual(u))}` }, ...s.history] }) });
         let r = await ask();
         for (let i = 0; i < 3 && r.status === 429; i++) {
           await new Promise(ok => setTimeout(ok, 1000 * Math.min(Number(r.headers.get("retry-after")) || 20, 60)));
